@@ -2,6 +2,8 @@ using EasyHybrid
 using DataFrames
 
 @testset "optimizer summary" begin
+    absolute_dir = mktempdir()
+    @test EasyHybrid.get_output_path(; folder_to_save = absolute_dir) == absolute_dir
     tree = (ps = (w = Float32[3, 4], b = Float32[0]), Q10 = Float32[2])
     norms = EasyHybrid.branch_norms(tree)
     @test norms.ps ≈ 5
