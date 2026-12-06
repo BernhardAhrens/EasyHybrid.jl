@@ -39,6 +39,14 @@ Implement k-fold cross-validation to robustly evaluate your hybrid models. Learn
 
 **Best for**: Ensuring your model generalizes well and avoiding overfitting.
 
+#### [OPAL-style learning-rate reply](opal_summary.md)
+Keep a text summary of each epoch and let a reply file set per-branch learning rates. This tutorial shows:
+- Writing `summary.txt` with losses, gradient norms, and weight norms
+- Setting the next epoch's rates from `optimizer_reply.txt`
+- Which parameter-tree branches the reply can name
+
+**Best for**: Handing a short training report to a person or a coding agent without changing the parameter update itself.
+
 #### [Hyperparameter Tuning](hyperparameter_tuning.md)
 Optimize your model's performance using Hyperopt.jl for automated hyperparameter search. This tutorial shows:
 - Setting up hyperparameter search spaces
@@ -75,6 +83,7 @@ Run EasyHybrid.jl models on HPC clusters using Slurm job scheduling. This tutori
 - **Working with time series?** → Check out [Sequence Hybrid Models (LSTM & Transformer)](example_synthetic_sequence.md)
 - **Need robust evaluation?** → See [Cross-Validation](folds.md)
 - **Want to optimize performance?** → Try [Hyperparameter Tuning](hyperparameter_tuning.md)
+- **Want an agent to read the run?** → See [OPAL-style learning-rate reply](opal_summary.md)
 - **Customizing training?** → Read [Losses and LoggingLoss](losses.md)
 - **Running on clusters?** → Follow [Slurm Jobs](slurm.md)
 
