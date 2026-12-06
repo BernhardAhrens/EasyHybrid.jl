@@ -19,22 +19,35 @@ end
 
 function get_prediction_values(history::TrainingHistory, target_name::Symbol, dataset_split::Symbol = :train)
     ŷ_now = last(history.snapshots)
-    if dataset_split == :train
-        return getfield(ŷ_now.ŷ_train, target_name)
+    ŷ = if dataset_split == :train
+        ŷ_now.ŷ_train
     elseif dataset_split == :validation
-        return getfield(ŷ_now.ŷ_val, target_name)
+        ŷ_now.ŷ_val
     else
         throw(ArgumentError("Invalid dataset_split specified. Use :train or :validation."))
     end
+    _require_predictions(ŷ, dataset_split)
+    return getfield(ŷ, target_name)
 end
 function get_monitor_values(history::TrainingHistory, monitor_names::Vector{Symbol}, dataset_split::Symbol = :train)
-    if dataset_split == :train
-        return [get_monitor_values(s.ŷ_train, monitor_names) for s in history.snapshots]
+    ŷs = if dataset_split == :train
+        [s.ŷ_train for s in history.snapshots]
     elseif dataset_split == :validation
-        return [get_monitor_values(s.ŷ_val, monitor_names) for s in history.snapshots]
+        [s.ŷ_val for s in history.snapshots]
     else
         throw(ArgumentError("Invalid dataset_split specified. Use :train or :validation."))
     end
+    for ŷ in ŷs
+        _require_predictions(ŷ, dataset_split)
+    end
+    return [get_monitor_values(ŷ, monitor_names) for ŷ in ŷs]
+end
+
+function _require_predictions(ŷ, dataset_split)
+    ŷ === nothing && throw(ArgumentError(
+        "No $dataset_split predictions were stored for this epoch. With train_loss_mode=:accumulated the training forward is skipped, so training predictions are only computed for the model returned by train.",
+    ))
+    return nothing
 end
 
 function collect_monitor_history(history_vec::Vector, monitor_names::Vector{Symbol})
