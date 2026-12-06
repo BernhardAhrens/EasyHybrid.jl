@@ -63,7 +63,7 @@ makedocs(;
             "Dashboard" => "tutorials/dashboard.md",
             "Exponential Response" => "tutorials/exponential_res.md",
             "Hyperparameter Tuning" => "tutorials/hyperparameter_tuning.md",
-            "OPAL-style learning-rate reply" => "tutorials/opal_summary.md",
+            "OPAL-style optimizer reply" => "tutorials/opal_summary.md",
             "GPU Acceleration" => "tutorials/gpu.md",
             "Synthetic Respiration on GPU" => "tutorials/synthetic_respiration_gpu.md",
             "Slurm" => "tutorials/slurm.md",

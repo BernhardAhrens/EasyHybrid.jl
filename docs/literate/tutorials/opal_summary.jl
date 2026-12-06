@@ -1,13 +1,17 @@
-# # An OPAL-style learning-rate reply
+# # An OPAL-style optimizer reply
 #
 # [OPAL](https://arxiv.org/abs/2610.33826) keeps a coding agent in the training
-# loop. The agent reads a short text summary and may change the updater.
-# EasyHybrid writes that summary and applies one reply: a learning rate for
-# each top-level parameter branch. Parameter values still move only through
-# `Optimisers.update!`. Moments stored by Adam stay in place, because the
-# reply calls `Optimisers.adjust!`.
+# loop. The agent reads a short text summary and may replace the updater.
+# EasyHybrid writes that summary. The reply can name any rule exported by
+# Optimisers.jl. Parameter values still move only through `Optimisers.update!`.
 #
-# The summary is plain text, so it can be pasted into the agent's window.
+# The same rule, or a new learning rate, is applied with `Optimisers.adjust!`,
+# so moments stay. A different rule is built with `Optimisers.setup`, so
+# moments start again. [`train_or_tune`](@ref) is the outer loop: a round
+# calls [`tune`](@ref) when the reply sets `opt` or a model field, and
+# [`train`](@ref) otherwise. `tune` keeps the learned parameters unless the
+# model itself changes.
+#
 # This page does not call the Python `opal` package and does not archive
 # gradients.
 #
@@ -51,38 +55,40 @@ reco = rb .* (2.0f0 .^ (0.1f0 .* (ta .- 15)))
 reco = reco .+ 0.05f0 .* randn(Float32, n)
 df = DataFrame(; ta, sw_pot = sw, reco)
 
-# ## The reply file
+# ## Train, then tune
 #
-# Write `optimizer_reply.txt` in the output folder before `train`, or replace
-# it while training is running. `train` reads it again after every epoch and
-# uses those rates on the following epoch. Writing the same rate again does
-# not reset Adam's moments.
+# `summary.txt` starts with the optimizer this round is using and with every
+# Optimisers rule, written so a reply can repeat it. After each epoch the
+# reply is read again.
 #
-# Each line is `branch learning_rate`. A colon after the branch name is also
-# accepted. Blank lines and lines starting with `#` are ignored. A missing
-# file leaves the rates unchanged.
+# A branch line is `<branch> <learning_rate>`, `<branch> <field>=<value>`,
+# or `<branch> <Rule>(...)`. `opt <Rule>(...)` replaces the whole optimizer.
+# `train_or_tune` sees that `opt` line and calls `tune` for the next round.
+# `prepare` runs before each round, which is where an agent would write the
+# reply. Here the second round switches to `RMSProp` and gives `Q10` its own
+# `Descent` rule.
 
 outdir = mktempdir()
 reply = joinpath(outdir, "optimizer_reply.txt")
-write(
-    reply, """
-    # slow the network, leave Q10 faster
-    ps 1.0e-4
-    Q10 0.01
-    """
-)
 
-# ## Train
-#
-# `optimizer_summary = true` is ignored on the `Optimization.jl` path, which
-# includes LBFGS. Pass an `Optimisers.jl` rule such as `Adam`.
+function write_reply(round, _)
+    round == 2 || return nothing
+    write(
+        reply, """
+        opt RMSProp(eta=0.01)
+        Q10 Descent(eta=0.01)
+        """
+    )
+    return nothing
+end
 
-out = train(
+out = train_or_tune(
     model, df;
-    nepochs = 4,
+    rounds = 2,
+    prepare = write_reply,
+    nepochs = 2,
     batchsize = 64,
     opt = Adam(0.01),
-    optimizer_summary = true,
     output_folder = outdir,
     plotting = false,
     show_progress = false,
@@ -90,12 +96,8 @@ out = train(
 )
 println("best_epoch ", out.best_epoch)
 
-# ## What the agent reads
-#
-# `summary.txt` starts with the reply format, then one block per epoch:
-# aggregated losses, the mean minibatch gradient norm of each branch, the
-# weight norm at the end of the epoch, and the rates applied for the next
-# epoch. Branch names in that block are the names the reply file must use.
+# `summary.txt` is the text the agent reads. The setup line is the optimizer
+# of this round. The last epoch names `Descent` for `Q10`.
 
 summary = read(joinpath(outdir, "summary.txt"), String)
 println(summary)
