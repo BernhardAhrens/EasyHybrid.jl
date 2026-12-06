@@ -176,6 +176,27 @@ $(TYPEDFIELDS)
     `inner_maxiters = 1` reduces to one optimizer step per minibatch. Default: `4`.
     """
     inner_maxiters::Int = 4
+
+    """
+    Write a plain-text epoch summary and apply an optimizer reply.
+    Default: `false`.
+
+    When `true`, each epoch on the Optimisers.jl path appends the current
+    Optimisers rule, training and validation losses, the mean minibatch
+    gradient norm of each top-level parameter branch, and the end-of-epoch
+    weight norm to `summary.txt`. The file starts with that rule and every
+    rule exported by Optimisers.jl. `optimizer_reply.txt` in the same folder
+    is read after each epoch. A line `branch learning_rate` or
+    `branch field=value` keeps the rule and its moments. A line
+    `branch Rule(...)` or `opt Rule(...)` may replace the rule; the same rule
+    type keeps moments, and a different type starts them again. `opt`,
+    `nepochs`, `batchsize`, `hidden_layers`, `input_batchnorm`, and
+    `scale_nn_outputs` are setup lines. [`train_or_tune`](@ref) calls
+    [`tune`](@ref) when the reply sets `opt` or a model field. Branch names
+    are the top-level keys of the parameter tree (`ps` for a single network,
+    plus each global parameter such as `Q10`).
+    """
+    optimizer_summary::Bool = false
 end
 
 function validate_config(cfg::TrainConfig)

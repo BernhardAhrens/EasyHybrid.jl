@@ -120,12 +120,14 @@ function get_output_path(; folder_to_save = "")
         ]
     )
 
-    if is_docs
+    # An explicit absolute folder is the caller's choice, including while the
+    # docs are built. Relative and empty folders still land in `docs/build`.
+    if isabspath(folder_to_save)
+        return mkpath(folder_to_save)
+    elseif is_docs
         return mkpath(joinpath(base_path, "build"))
     elseif folder_to_save == ""
         return mkpath(joinpath(base_path, "output_tmp"))
-    elseif isabspath(folder_to_save)
-        return mkpath(folder_to_save)
     else
         return mkpath(joinpath(base_path, folder_to_save))
     end

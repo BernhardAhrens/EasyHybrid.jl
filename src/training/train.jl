@@ -117,13 +117,20 @@ function _train(model, data, train_cfg::TrainConfig, data_cfg::DataConfig)
     dashboard = init_dashboard(ext, history, train_cfg, y_train, y_val, model.targets)
 
     save_initial_state!(paths, model, ps, st, train_cfg)
+    train_cfg.optimizer_summary && open_optimizer_summary(paths, train_cfg)
     ps = ps |> train_cfg.gdev
     st = st |> train_cfg.gdev
     train_state = train_state |> train_cfg.gdev
     record_or_run(ext, dashboard, paths, train_cfg) do streams
         for epoch in 1:train_cfg.nepochs
-            ps, st, train_state = run_epoch!(loader, model, ps, st, train_state, train_cfg)
+            ps, st, train_state, grad_norm = run_epoch!(
+                loader, model, ps, st, train_state, train_cfg,
+            )
             snapshot = evaluate_epoch(model, x_train, forcings_train, y_train, mask_train, x_val, forcings_val, y_val, mask_val, ps, st, epoch, init, train_cfg)
+            train_state = record_epoch_summary!(
+                train_state, paths, epoch, train_cfg.nepochs,
+                snapshot, grad_norm, ps, train_cfg,
+            )
 
             update!(stopper, history, snapshot, ps, st, train_cfg)
             save_epoch!(paths, model, ps, st, snapshot, epoch, train_cfg)

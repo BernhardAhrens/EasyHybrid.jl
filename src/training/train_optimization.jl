@@ -32,6 +32,9 @@ optimization (workaround for
 """
 function _train_optimization(model, data, train_cfg::TrainConfig, data_cfg::DataConfig, solve_kwargs::NamedTuple)
     validate_config(train_cfg)
+    if train_cfg.optimizer_summary
+        @warn "optimizer_summary changes Optimisers.jl rules; skipped for Optimization.jl"
+    end
     ext = load_makie_extension(train_cfg)
     seed!(train_cfg.random_seed)
 

@@ -12,24 +12,29 @@ end
 
 function run_epoch!(loader, model, ps, st, train_state, cfg::TrainConfig)
     loss_fn = build_loss_fn(model, cfg)
+    grad_sum = nothing
+    nstep = 0
     for (x, y) in loader
         (x_col, y_col) = collect_dim_data(x, y, cfg)
         if isemptybatch(y_col[2])
             continue
         end
-        _, _, _, train_state = Lux.Training.single_train_step!(
+        grads, _, _, train_state = Lux.Training.single_train_step!(
             cfg.autodiff_backend,
             loss_fn,
             (x_col, y_col),
             train_state;
-            return_gradients = cfg.return_gradients
+            return_gradients = cfg.return_gradients,
         )
+        if cfg.optimizer_summary && grads !== nothing
+            grad_sum = _add_branch_norms(grad_sum, grads)
+            nstep += 1
+        end
     end
 
     ps = train_state.parameters
     st = train_state.states
-
-    return ps, st, train_state
+    return ps, st, train_state, _mean_branch_norms(grad_sum, nstep)
 end
 
 function isemptybatch(mask)
