@@ -697,7 +697,7 @@ end
 """
     apply_optimizer_reply!(train_state, ps, reply) -> train_state
 
-Apply an [`OptimizerReply`](@ref). A learning rate or the same rule uses
+Apply an optimizer reply. A learning rate or the same rule uses
 `Optimisers.adjust!` and keeps moments. A different rule uses `Optimisers.setup`
 and starts moments again. Return the train state to keep using.
 """

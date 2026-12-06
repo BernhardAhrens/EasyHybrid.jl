@@ -22,7 +22,6 @@
 # several networks uses the network names (`RUE`, `Rb`) instead of `ps`.
 
 using EasyHybrid
-using DataFrames
 using Random
 
 function RbQ10(; ta, Q10, rb, tref = 15.0f0)
