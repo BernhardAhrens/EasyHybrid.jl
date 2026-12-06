@@ -98,9 +98,11 @@ function evaluate_epoch(
     ps_cpu = ps |> cfg.cdev
     st_cpu = st |> cfg.cdev
     if cfg.train_loss_mode == :accumulated
-        train_loss === nothing && throw(ArgumentError(
-            "train_loss_mode=:accumulated needs the mean minibatch training loss",
-        ))
+        train_loss === nothing && throw(
+            ArgumentError(
+                "train_loss_mode=:accumulated needs the mean minibatch training loss",
+            )
+        )
         l_train = accumulated_train_losses(train_loss, model.targets, cfg.loss_types, cfg.agg)
         ŷ_train = nothing
     else

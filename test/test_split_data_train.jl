@@ -170,16 +170,20 @@ end
 
 @testset "train_loss_mode" begin
     @test TrainConfig(; gdev = cpu_device()).train_loss_mode === :forward
-    @test_throws ArgumentError validate_config(TrainConfig(;
-        train_loss_mode = :both,
-        gdev = cpu_device(),
-    ))
-    @test_logs (:warn, r"stores the minibatch training loss") validate_config(TrainConfig(;
-        train_loss_mode = :accumulated,
-        training_loss = :mae,
-        loss_types = [:mse, :mae],
-        gdev = cpu_device(),
-    ))
+    @test_throws ArgumentError validate_config(
+        TrainConfig(;
+            train_loss_mode = :both,
+            gdev = cpu_device(),
+        )
+    )
+    @test_logs (:warn, r"stores the minibatch training loss") validate_config(
+        TrainConfig(;
+            train_loss_mode = :accumulated,
+            training_loss = :mae,
+            loss_types = [:mse, :mae],
+            gdev = cpu_device(),
+        )
+    )
 
     nt = EasyHybrid.accumulated_train_losses(1.5, [:a, :b], [:mse], sum)
     @test isnan(nt.mse.a)

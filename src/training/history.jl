@@ -44,9 +44,11 @@ function get_monitor_values(history::TrainingHistory, monitor_names::Vector{Symb
 end
 
 function _require_predictions(ŷ, dataset_split)
-    ŷ === nothing && throw(ArgumentError(
-        "No $dataset_split predictions were stored for this epoch. With train_loss_mode=:accumulated the training forward is skipped, so training predictions are only computed for the model returned by train.",
-    ))
+    ŷ === nothing && throw(
+        ArgumentError(
+            "No $dataset_split predictions were stored for this epoch. With train_loss_mode=:accumulated the training forward is skipped, so training predictions are only computed for the model returned by train.",
+        )
+    )
     return nothing
 end
 
