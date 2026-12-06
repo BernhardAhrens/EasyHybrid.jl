@@ -176,6 +176,21 @@ $(TYPEDFIELDS)
     `inner_maxiters = 1` reduces to one optimizer step per minibatch. Default: `4`.
     """
     inner_maxiters::Int = 4
+
+    """
+    Write a plain-text epoch summary and apply a learning-rate reply.
+    Default: `false`.
+
+    When `true`, each epoch on the Optimisers.jl path appends training and
+    validation losses, the mean minibatch gradient norm of each top-level
+    parameter branch, and the end-of-epoch weight norm to `summary.txt` in the
+    output folder. If `optimizer_reply.txt` is present in that folder, each line
+    `branch learning_rate` sets that branch's learning rate for the following
+    epoch via `Optimisers.adjust!`. Moments are kept. Branch names are the
+    top-level keys of the parameter tree, as printed in the summary (`ps` for a
+    single network, plus each global parameter such as `Q10`).
+    """
+    optimizer_summary::Bool = false
 end
 
 function validate_config(cfg::TrainConfig)

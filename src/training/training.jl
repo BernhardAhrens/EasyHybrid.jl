@@ -1,6 +1,7 @@
 include("initialization.jl")
 include("history.jl")
 include("epoch.jl")
+include("optimizer_summary.jl")
 include("dashboard.jl")
 include("early_stopping.jl")
 include("train.jl")
