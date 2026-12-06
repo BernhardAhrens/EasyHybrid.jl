@@ -167,3 +167,67 @@ const RbQ10_PARAMS = (
 
     end
 end
+
+@testset "train_loss_mode" begin
+    @test TrainConfig(; gdev = cpu_device()).train_loss_mode === :forward
+    @test_throws ArgumentError validate_config(
+        TrainConfig(;
+            train_loss_mode = :both,
+            gdev = cpu_device(),
+        )
+    )
+    @test_logs (:warn, r"stores the minibatch training loss") validate_config(
+        TrainConfig(;
+            train_loss_mode = :accumulated,
+            training_loss = :mae,
+            loss_types = [:mse, :mae],
+            gdev = cpu_device(),
+        )
+    )
+
+    nt = EasyHybrid.accumulated_train_losses(1.5, [:a, :b], [:mse], sum)
+    @test isnan(nt.mse.a)
+    @test isnan(nt.mse.b)
+    @test nt.mse.sum == 1.5
+
+    one = EasyHybrid.accumulated_train_losses(0.25, [:reco], [:mse], sum)
+    @test one.mse.reco == 0.25
+    @test one.mse.sum == 0.25
+
+    df = make_synth_df(48)
+    model = constructHybridModel(
+        [:sw_pot, :dsw_pot], [:ta], [:reco], RbQ10,
+        RbQ10_PARAMS, [:rb], [:Q10];
+        hidden_layers = [8],
+    )
+    kw = (;
+        nepochs = 1,
+        batchsize = 16,
+        plotting = false,
+        show_progress = false,
+        save_training = false,
+        keep_history = true,
+        loss_types = [:mse],
+        training_loss = :mse,
+        opt = Optimisers.Descent(0.0),
+        gdev = cpu_device(),
+    )
+    # Zero step size leaves the weights where the initial forward evaluated them,
+    # so a count-weighted mean of batch MSEs equals that full-set MSE.
+    fwd = train(model, df; kw..., train_loss_mode = :forward, model_name = "loss_mode_forward")
+    acc = train(model, df; kw..., train_loss_mode = :accumulated, model_name = "loss_mode_accumulated")
+
+    @test fwd.train_history[end].mse.sum ≈ fwd.train_history[1].mse.sum
+    @test acc.train_history[end].mse.sum ≈ acc.train_history[1].mse.sum
+    @test acc.train_history[end].mse.reco ≈ acc.train_history[1].mse.reco
+    @test isfinite(acc.val_history[end].mse.sum)
+    @test fwd.epoch_history[end].ŷ_train !== nothing
+    @test acc.epoch_history[1].ŷ_train !== nothing
+    @test acc.epoch_history[end].ŷ_train === nothing
+    @test acc.epoch_history[end].ŷ_val !== nothing
+    @test acc.train_obs_pred isa DataFrame
+
+    snap = EasyHybrid.EpochSnapshot((;), (;), nothing, (; reco = [1.0f0]), 2)
+    hist = EasyHybrid.TrainingHistory([snap])
+    @test_throws ArgumentError get_prediction_values(hist, :reco, :train)
+end

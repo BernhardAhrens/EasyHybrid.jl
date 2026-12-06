@@ -164,6 +164,8 @@ function _run_minibatch!(
     opt_prob = OptimizationProblem(opt_func, ps, collect_dim_data(x0b, y0b, cfg))
 
     for epoch in 1:cfg.nepochs
+        acc = 0.0
+        weight = 0.0
         for (x, y) in loader
             isemptybatch(y[2]) && continue
             # Convert the minibatch once here, then hold it fixed as `p` for all
@@ -174,12 +176,19 @@ function _run_minibatch!(
             res = solve(opt_prob, cfg.opt; maxiters = cfg.inner_maxiters, inner_kwargs...)
             ps = res.u
             final_ps[] = ps
+            if cfg.train_loss_mode == :accumulated
+                w = _valid_count(y[2])
+                acc += _as_float(res.objective) * w
+                weight += w
+            end
         end
+        train_loss = cfg.train_loss_mode == :accumulated ? (weight == 0 ? NaN : acc / weight) : nothing
 
         snapshot = evaluate_epoch(
             model, x_train, forcings_train, y_train, mask_train,
             x_val, forcings_val, y_val, mask_val,
-            ps, st, epoch, init, cfg,
+            ps, st, epoch, init, cfg;
+            train_loss,
         )
         update!(stopper, history, snapshot, ps, st, cfg)
         save_epoch!(paths, model, ps, st, snapshot, epoch, cfg)
@@ -204,10 +213,12 @@ function _optim_callback(
         final_ps[] = ps_cur
 
         if iter > 0 && iter % cfg.eval_every == 0
+            train_loss = cfg.train_loss_mode == :accumulated ? _as_float(_loss) : nothing
             snapshot = evaluate_epoch(
                 model, x_train, forcings_train, y_train, mask_train,
                 x_val, forcings_val, y_val, mask_val,
-                ps_cur, st, iter, init, cfg,
+                ps_cur, st, iter, init, cfg;
+                train_loss,
             )
             update!(stopper, history, snapshot, ps_cur, st, cfg)
             save_epoch!(paths, model, ps_cur, st, snapshot, iter, cfg)

@@ -658,6 +658,9 @@ Update all plots in the training dashboard with the latest epoch data.
 """
 function EasyHybrid.update_step_dashboards!(dashboard, history, cfg)
     n_epochs = get_epochs(history)
+    # Accumulated training loss skips the training-set forward, so that epoch
+    # has no training predictions. Leave the prediction panels on their last frame.
+    has_train_pred = last(history.snapshots).ŷ_train !== nothing
 
     if haskey(dashboard.plots, :loss)
         zoom_epochs = 50
@@ -679,7 +682,7 @@ function EasyHybrid.update_step_dashboards!(dashboard, history, cfg)
         autolimits!(dashboard.axes[:loss].ax_z)
     end
 
-    if haskey(dashboard.plots, :prediction)
+    if has_train_pred && haskey(dashboard.plots, :prediction)
         for (i, tname) in enumerate(cfg.target_names)
             y_pred_train = get_prediction_values(history, tname, :train)
             y_pred_val = get_prediction_values(history, tname, :validation)
@@ -688,7 +691,7 @@ function EasyHybrid.update_step_dashboards!(dashboard, history, cfg)
         end
     end
 
-    if haskey(dashboard.plots, :timeseries)
+    if has_train_pred && haskey(dashboard.plots, :timeseries)
         for (i, tname) in enumerate(cfg.target_names)
             y_pred_train = get_prediction_values(history, tname, :train)
             y_pred_val = get_prediction_values(history, tname, :validation)
@@ -697,7 +700,7 @@ function EasyHybrid.update_step_dashboards!(dashboard, history, cfg)
         end
     end
 
-    if haskey(dashboard.plots, :monitor) && !isempty(cfg.monitor_names)
+    if has_train_pred && haskey(dashboard.plots, :monitor) && !isempty(cfg.monitor_names)
         update_monitor_panel!(dashboard.axes[:monitor].axes_m, dashboard.plots[:monitor].plts_m, history, cfg)
     end
 

@@ -12,24 +12,59 @@ end
 
 function run_epoch!(loader, model, ps, st, train_state, cfg::TrainConfig)
     loss_fn = build_loss_fn(model, cfg)
+    accumulate = cfg.train_loss_mode == :accumulated
+    acc = 0.0
+    weight = 0.0
     for (x, y) in loader
         (x_col, y_col) = collect_dim_data(x, y, cfg)
         if isemptybatch(y_col[2])
             continue
         end
-        _, _, _, train_state = Lux.Training.single_train_step!(
+        _, loss, _, train_state = Lux.Training.single_train_step!(
             cfg.autodiff_backend,
             loss_fn,
             (x_col, y_col),
             train_state;
             return_gradients = cfg.return_gradients
         )
+        if accumulate
+            w = _valid_count(y_col[2])
+            acc += _as_float(loss) * w
+            weight += w
+        end
     end
 
     ps = train_state.parameters
     st = train_state.states
+    train_loss = accumulate ? (weight == 0 ? NaN : acc / weight) : nothing
 
-    return ps, st, train_state
+    return ps, st, train_state, train_loss
+end
+
+_as_float(x::Number) = Float64(x)
+_as_float(x) = Float64(only(Array(x)))
+
+"Number of valid entries of the first target. Weights the accumulated training loss."
+_valid_count(mask) = _as_float(sum(first(mask)))
+
+"""
+    accumulated_train_losses(mean_loss, targets, loss_types, agg)
+
+NamedTuple recorded as `l_train` when `train_loss_mode == :accumulated`.
+
+`mean_loss` is the count-weighted mean of the minibatch training losses. It is
+stored under `loss_types[1]`. With one target, aggregating a single term
+returns that term, so the target entry and the aggregate entry are both
+`mean_loss`. With several targets the step only returns the aggregate, so the
+per-target entries are `NaN`.
+"""
+function accumulated_train_losses(mean_loss, targets, loss_types, agg)
+    name = _loss_name(first(loss_types))
+    agg_name = Symbol(agg)
+    n = length(targets)
+    values = n == 1 ? (mean_loss, mean_loss) : (ntuple(_ -> NaN, n)..., mean_loss)
+    entries = NamedTuple{(targets..., agg_name)}(values)
+    return NamedTuple{(name,)}((entries,))
 end
 
 function isemptybatch(mask)
@@ -54,13 +89,28 @@ function build_loss_fn(model, cfg::TrainConfig)
     return (model, ps, st, (x, y)) -> compute_loss(model, ps, st, (x, y), logging)
 end
 
-function evaluate_epoch(model, x_train, forcings_train, y_train, mask_train, x_val, forcings_val, y_val, mask_val, ps, st, epoch::Int, init::EpochSnapshot, cfg::TrainConfig)
+function evaluate_epoch(
+        model, x_train, forcings_train, y_train, mask_train,
+        x_val, forcings_val, y_val, mask_val, ps, st, epoch::Int,
+        init::EpochSnapshot, cfg::TrainConfig;
+        train_loss = nothing,
+    )
     ps_cpu = ps |> cfg.cdev
     st_cpu = st |> cfg.cdev
-    l_train, _, ŷ_train = evaluate_acc(
-        model, x_train, forcings_train, y_train, mask_train,
-        ps_cpu, st_cpu, cfg.loss_types, cfg.training_loss, cfg.extra_loss, cfg.agg
-    )
+    if cfg.train_loss_mode == :accumulated
+        train_loss === nothing && throw(
+            ArgumentError(
+                "train_loss_mode=:accumulated needs the mean minibatch training loss",
+            )
+        )
+        l_train = accumulated_train_losses(train_loss, model.targets, cfg.loss_types, cfg.agg)
+        ŷ_train = nothing
+    else
+        l_train, _, ŷ_train = evaluate_acc(
+            model, x_train, forcings_train, y_train, mask_train,
+            ps_cpu, st_cpu, cfg.loss_types, cfg.training_loss, cfg.extra_loss, cfg.agg
+        )
+    end
     l_val, _, ŷ_val = evaluate_acc(
         model, x_val, forcings_val, y_val, mask_val,
         ps_cpu, st_cpu, cfg.loss_types, cfg.training_loss, cfg.extra_loss, cfg.agg

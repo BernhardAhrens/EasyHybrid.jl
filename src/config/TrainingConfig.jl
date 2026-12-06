@@ -84,6 +84,28 @@ $(TYPEDFIELDS)
     agg::Function = sum
 
     """
+    How the epoch's training loss is obtained. Default: `:forward`.
+
+    - `:forward`: after the minibatches, run the model again on the whole
+      training set. The recorded loss is the loss of the weights at the end of
+      the epoch, for every entry of `loss_types`, and the epoch stores the
+      training predictions.
+    - `:accumulated`: do not run that second training forward. Record the
+      count-weighted mean of the minibatch `training_loss` values already
+      computed while the weights were changing (weight = number of valid
+      points of the first target). On the full-batch `Optimization.jl` path
+      this is the solver's current objective instead of a mean. The number is
+      stored under `loss_types[1]`, which is what the progress bar and the
+      loss plot read, so set `training_loss` equal to `loss_types[1]`. With
+      one target that entry matches a full-set evaluation of a mean loss such
+      as MSE; it is not a full-set NSE, and it includes `extra_loss` when that
+      is set. Validation is still a full forward. Training predictions are not
+      stored for that epoch; `train` still evaluates the returned weights on
+      the training set.
+    """
+    train_loss_mode::Symbol = :forward
+
+    """
     Starting point for training: a tuple of physical parameters and state,
     or an output of `train`. Default: `nothing` (new training).
     """
@@ -181,6 +203,13 @@ end
 function validate_config(cfg::TrainConfig)
     cfg.return_model in (:best, :final) ||
         throw(ArgumentError("return_model must be :best or :final, got :$(cfg.return_model)"))
+
+    cfg.train_loss_mode in (:forward, :accumulated) ||
+        throw(ArgumentError("train_loss_mode must be :forward or :accumulated, got :$(cfg.train_loss_mode)"))
+
+    if cfg.train_loss_mode == :accumulated && cfg.training_loss != first(cfg.loss_types)
+        @warn "train_loss_mode=:accumulated stores the minibatch training loss under loss_types[1] ($(first(cfg.loss_types))). Set `training_loss` to that metric so the logged training series is the loss that was optimized."
+    end
 
     cfg.batchsize > 0 ||
         throw(ArgumentError("batchsize must be positive, got $(cfg.batchsize)"))
