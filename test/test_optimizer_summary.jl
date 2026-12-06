@@ -35,12 +35,14 @@ using DataFrames
 
     dir = mktempdir()
     reply = joinpath(dir, "optimizer_reply.txt")
-    write(reply, """
-    # keep the network small
-    ps: 1.0e-4
+    write(
+        reply, """
+        # keep the network small
+        ps: 1.0e-4
 
-    Q10 1.0e-2
-    """)
+        Q10 1.0e-2
+        """
+    )
     rates = EasyHybrid.read_learning_rates(reply)
     @test rates.ps == 1.0e-4
     @test rates.Q10 == 1.0e-2

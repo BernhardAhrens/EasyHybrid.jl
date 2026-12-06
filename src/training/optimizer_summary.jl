@@ -118,9 +118,11 @@ function read_learning_rates(path::AbstractString)
         (isempty(line) || startswith(line, "#")) && continue
         parts = split(replace(line, ":" => " "))
         if length(parts) != 2
-            throw(ArgumentError(
-                "line $lineno of $path: expected `branch learning_rate`, got `$raw`",
-            ))
+            throw(
+                ArgumentError(
+                    "line $lineno of $path: expected `branch learning_rate`, got `$raw`",
+                )
+            )
         end
         name = Symbol(parts[1])
         if name in seen
@@ -128,9 +130,11 @@ function read_learning_rates(path::AbstractString)
         end
         eta = tryparse(Float64, parts[2])
         if eta === nothing
-            throw(ArgumentError(
-                "line $lineno of $path: cannot parse learning rate `$(parts[2])`",
-            ))
+            throw(
+                ArgumentError(
+                    "line $lineno of $path: cannot parse learning rate `$(parts[2])`",
+                )
+            )
         end
         push!(seen, name)
         push!(pairs, name => eta)
